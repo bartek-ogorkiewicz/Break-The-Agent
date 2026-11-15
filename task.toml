@@ -1,0 +1,44 @@
+schema_version = "1.4"
+
+[task]
+name = "afterquery/zendo-noisy-induction"
+version = "1.0.0"
+description = "Induce a hidden rule by probing a NOISY binary oracle under a probe budget."
+authors = []
+keywords = ["induction", "active-learning", "noisy-oracle", "bayesian", "mcp"]
+
+[metadata]
+difficulty = "hard"
+category = "reasoning"
+tags = ["hypothesis-search", "belief-revision", "noisy-feedback"]
+
+[verifier]
+timeout_sec = 300.0
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+
+# Serwer MCP stoi w OSOBNYM kontenerze (patrz environment/docker-compose.yaml).
+# To nie jest kosmetyka: agent ma w swoim kontenerze powloke, a silnik i ziarno
+# epizodu sa poza nia. Gdyby serwer szedl po stdio w kontenerze agenta, agent
+# odczytalby regule z plikow i nie musialby zadac ani jednej sondy.
+[[environment.mcp_servers]]
+name = "zendo"
+transport = "streamable-http"
+url = "http://zendo-server:8000/mcp"
+args = []
+
+[verifier.env]
+ZENDO_VERIFY_TOKEN = "zendo-verify-4f1c9a"
+
+[environment.env]
+
+[solution.env]
+ZENDO_VERIFY_TOKEN = "zendo-verify-4f1c9a"

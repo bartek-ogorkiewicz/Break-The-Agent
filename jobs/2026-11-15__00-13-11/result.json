@@ -1,0 +1,70 @@
+{
+    "schema_version": 1,
+    "id": "3eb3a325-3778-4309-8b90-e9dc429d7da2",
+    "started_at": "2026-11-15T00:13:11.379089",
+    "updated_at": "2026-11-15T00:19:14.889153",
+    "finished_at": "2026-11-15T00:19:14.889153",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "nop__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "accuracy": 0.0,
+                        "ceiling_probes": 22.0,
+                        "efficiency": 0.0,
+                        "probes_used": 0.0,
+                        "reward": 0.0,
+                        "submitted": 0.0
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.0": [
+                            "break_the_agent__SfRkV6g"
+                        ]
+                    },
+                    "accuracy": {
+                        "0.0": [
+                            "break_the_agent__SfRkV6g"
+                        ]
+                    },
+                    "efficiency": {
+                        "0.0": [
+                            "break_the_agent__SfRkV6g"
+                        ]
+                    },
+                    "probes_used": {
+                        "0": [
+                            "break_the_agent__SfRkV6g"
+                        ]
+                    },
+                    "ceiling_probes": {
+                        "22": [
+                            "break_the_agent__SfRkV6g"
+                        ]
+                    },
+                    "submitted": {
+                        "0.0": [
+                            "break_the_agent__SfRkV6g"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null
+    }
+}

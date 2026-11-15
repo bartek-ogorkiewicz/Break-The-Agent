@@ -1,0 +1,10 @@
+{
+  "results": [
+    {
+      "checks": {},
+      "cost_usd": null,
+      "task_name": "",
+      "error": "Check trial failed with FileNotFoundError: [Errno 2] No such file or directory: 'docker'\nTrial artifacts: jobs/2026-11-14__23-53-13/check-break_the_agent__mebYwNH"
+    }
+  ]
+}

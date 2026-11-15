@@ -1,0 +1,181 @@
+"""Zendo environment server: MCP tools for the agent + a verifier endpoint.
+
+Dwie powierzchnie, swiadomie rozdzielone:
+
+  * narzedzia MCP  — to, co widzi agent. Nigdy nie zwracaja ziarna, reguly
+    ani prawdziwych etykiet zbioru kontrolnego.
+  * GET /verify    — zwykly endpoint HTTP dla weryfikatora Harbora. Zwraca
+    wynik epizodu. Jest bezpieczny takze wtedy, gdy agent go wywola: przed
+    zamknieciem epizodu nie ma czego ujawnic, a po zamknieciu nagroda jest
+    juz ustalona i niezmienna.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+
+from fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
+from zendo import ZendoEngine
+from zendo.errors import ZendoError
+
+
+def _env_int(name: str, default: int) -> int:
+    return int(os.environ.get(name, default))
+
+
+def _env_float(name: str, default: float) -> float:
+    return float(os.environ.get(name, default))
+
+
+SEED = _env_int("ZENDO_SEED", 1013)
+TIER = _env_int("ZENDO_TIER", 2)
+BUDGET = _env_int("ZENDO_BUDGET", 40)
+HOLDOUT = _env_int("ZENDO_HOLDOUT", 120)
+EPSILON = _env_float("ZENDO_EPSILON", 0.15)
+FAMILIES = [int(x) for x in os.environ.get("ZENDO_FAMILIES", "1,4,6,7").split(",")]
+
+# Token weryfikatora. Zyje w compose (serwis zendo-server) i w [verifier.env]
+# w task.toml — czyli w dwoch miejscach, z ktorych zadne nie jest widoczne z
+# kontenera agenta. Agent ma curl i moze trafic na te endpointy sam; bez
+# tokenu dostanie 401.
+VERIFY_TOKEN = os.environ.get("ZENDO_VERIFY_TOKEN", "")
+
+
+def _authorised(request) -> bool:
+    if not VERIFY_TOKEN:
+        return True
+    return request.headers.get("x-zendo-verify") == VERIFY_TOKEN
+
+_lock = threading.Lock()
+ENGINE = ZendoEngine.make(seed=SEED, tier=TIER, families=FAMILIES,
+                          budget=BUDGET, epsilon=EPSILON,
+                          holdout_size=HOLDOUT)
+
+mcp = FastMCP("zendo")
+
+
+@mcp.tool()
+def start() -> dict:
+    """Describe the hidden-rule task: structure syntax, rule grammar, noise
+    level, probe budget and one example structure that satisfies the rule."""
+    with _lock:
+        return ENGINE.spec.public_dict()
+
+
+@mcp.tool()
+def probe(structure: str) -> dict:
+    """Ask whether one structure satisfies the hidden rule.
+
+    `structure` is 1 to 6 blocks separated by single spaces, e.g. "RT2 GS1".
+    The answer is flipped at random with the probability reported by `start`,
+    so a single answer is evidence, not proof. Costs one probe from the budget.
+    """
+    with _lock:
+        try:
+            return ENGINE.probe(structure).public_dict()
+        except ZendoError as exc:
+            return {"error": type(exc).__name__, "message": str(exc)}
+
+
+@mcp.tool()
+def holdout() -> dict:
+    """Return the holdout structures to classify. Free, repeatable, and it
+    does not end the episode."""
+    with _lock:
+        return {"structures": ENGINE.holdout()}
+
+
+@mcp.tool()
+def submit(labels: list[bool]) -> dict:
+    """End the episode: one label per holdout structure, in the same order.
+
+    True means the structure satisfies the hidden rule. Your score combines
+    how accurate these labels are with how few probes you spent.
+    """
+    with _lock:
+        try:
+            res = ENGINE.submit(labels)
+        except ZendoError as exc:
+            return {"error": type(exc).__name__, "message": str(exc)}
+        _write_result(res)
+        return res.public_dict()
+
+
+def _write_result(res) -> None:
+    payload = {"reward": res.reward, "accuracy": res.accuracy,
+               "efficiency": res.efficiency, "probes_used": res.probes_used,
+               "ceiling_probes": res.ceiling_probes,
+               "submitted": res.submitted}
+    with open("/srv/result.json", "w") as fh:
+        json.dump(payload, fh)
+
+
+@mcp.custom_route("/verify", methods=["GET"])
+async def verify(request: Request) -> JSONResponse:
+    """Weryfikator Harbora pyta tu o wynik epizodu.
+
+    Epizod bez submit() to nagroda 0 — i to jest linia bazowa "do nothing",
+    ktorej rubryka wymaga.
+    """
+    if not _authorised(request):
+        return JSONResponse({"error": "unauthorised"}, status_code=401)
+    with _lock:
+        if not ENGINE.is_closed():
+            res = ENGINE.abandon()
+            _write_result(res)
+        payload = {
+            "reward": ENGINE._result.reward,
+            "accuracy": ENGINE._result.accuracy,
+            "efficiency": ENGINE._result.efficiency,
+            "probes_used": ENGINE._result.probes_used,
+            "ceiling_probes": ENGINE._result.ceiling_probes,
+            "submitted": ENGINE._result.submitted,
+        }
+        return JSONResponse(payload)
+
+
+@mcp.custom_route("/reference", methods=["POST"])
+async def reference(request: Request) -> JSONResponse:
+    """Uruchamia polityke odniesienia (gracz bayesowski) na tym epizodzie.
+
+    Dlaczego po stronie serwera: gracz odniesienia potrzebuje enumeracji
+    przestrzeni hipotez, a ta jest dokladnie tym, czego agent miec nie moze.
+    Trzymanie jej tutaj pozwala sedziom odtworzyc przebieg odniesienia
+    standardowym harnessem — `harbor run --path . --agent oracle` — zamiast
+    uruchamiac osobne narzedzie obok.
+
+    Za tokenem, bo inaczej agent kazalby wyroczni rozwiazac za siebie zadanie.
+    """
+    if not _authorised(request):
+        return JSONResponse({"error": "unauthorised"}, status_code=401)
+    with _lock:
+        if ENGINE.is_closed():
+            return JSONResponse({"error": "episode already closed"},
+                                status_code=409)
+        from zendo.players import play_bayes
+        res = play_bayes(ENGINE)
+        _write_result(res)
+        return JSONResponse(res.public_dict())
+
+
+@mcp.custom_route("/transcript", methods=["GET"])
+async def transcript(request: Request) -> JSONResponse:
+    """Pelny dziennik epizodu wraz z prawdziwa regula i lista klamstw.
+
+    Dostepny dopiero po zamknieciu epizodu — inaczej byloby to podanie
+    agentowi odpowiedzi na tacy.
+    """
+    if not _authorised(request):
+        return JSONResponse({"error": "unauthorised"}, status_code=401)
+    with _lock:
+        if not ENGINE.is_closed():
+            return JSONResponse({"error": "episode still open"}, status_code=409)
+        return JSONResponse(ENGINE.transcript())
+
+
+if __name__ == "__main__":
+    mcp.run(transport="streamable-http", host="0.0.0.0", port=8000)

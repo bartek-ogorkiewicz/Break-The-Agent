@@ -1,0 +1,35 @@
+# Merged on top of Harbor's base compose config. `main` (the agent container)
+# is configured by Harbor; we only add the environment service and the
+# dependency.
+#
+# Separation of containers is the security boundary of this task. The engine,
+# the hidden rule, the episode seed and the holdout labels live ONLY in
+# `zendo-server`. The agent has a shell, but not in that container.
+services:
+  main:
+    depends_on:
+      zendo-server:
+        condition: service_healthy
+
+  zendo-server:
+    build:
+      context: ./zendo-server
+    expose:
+      - "8000"
+    environment:
+      # Jeden katalog zadania = jeden epizod = jedno ziarno. Dataset na N
+      # epizodow to N katalogow rozniaących się wylacznie ta linia.
+      ZENDO_SEED: "1013"
+      ZENDO_TIER: "2"
+      ZENDO_FAMILIES: "1,4,6,7"
+      ZENDO_BUDGET: "40"
+      ZENDO_EPSILON: "0.15"
+      ZENDO_HOLDOUT: "120"
+      ZENDO_VERIFY_TOKEN: "zendo-verify-4f1c9a"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import socket; s=socket.create_connection(('localhost',8000),timeout=2); s.close()"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 5s

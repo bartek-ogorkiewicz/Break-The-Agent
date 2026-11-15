@@ -1,0 +1,10 @@
+{
+  "results": [
+    {
+      "checks": {},
+      "cost_usd": null,
+      "task_name": "",
+      "error": "Check trial failed with AgentSetupTimeoutError: Agent setup timed out after 360.0 seconds\nTrial artifacts: jobs/2026-11-15__00-00-19/check-break_the_agent__cwUvy8s"
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+# Zgodność z Harbor 0.26 — co ustalone i co się zmienia
+
+Przeczytany kod: `harbor-framework/harbor` @ 0.26.0, w szczególności
+`examples/tasks/hello-mcp`, `examples/tasks/separate-verifier-environment`
+oraz `src/harbor/verifier/verifier.py`.
+
+## 1. Kontrakt nagrody — potwierdzony w kodzie
+
+Harbor czyta nagrodę z pliku, nie z kodu wyjścia testów:
+
+- `/logs/verifier/reward.txt` — jedna liczba, parsowana przez `float()`,
+  musi być skończona (`verifier.py:69-89`).
+- `/logs/verifier/reward.json` — słownik nazwanych nagród liczbowych,
+  odrzucane są wartości nienumeryczne i nieskończone (`verifier.py:91-120`).
+
+**Używamy `reward.json`**, bo pozwala zaraportować `reward`, `accuracy`,
+`efficiency` i `probes_used` naraz.
+
+Ostrzeżenie wprost z `src/harbor/cli/adapter_review.py:646`: `test.sh` musi
+**nadpisywać plik nagrody na każdej ścieżce wykonania** i nigdy nie ufać
+plikowi, który już tam jest — bo agent ma powłokę i mógł go sam zapisać.
+Nasz `tests/test.sh` zaczyna od `rm -f` i bierze wynik wyłącznie z serwera.
+
+## 2. Osobny kontener zamyka dziurę z ziarnem
+
+`hello-mcp` pokazuje mechanizm: `environment/docker-compose.yaml` dokłada
+serwis obok `main`, a `task.toml` deklaruje go w `[[environment.mcp_servers]]`
+z `transport = "streamable-http"`.
+
+To jest **natywne rozwiązanie problemu, który znalazł kolega**. Silnik,
+ukryta reguła, ziarno i prawdziwe etykiety holdoutu żyją wyłącznie w
+kontenerze `zendo-server`. Agent ma powłokę, ale w kontenerze `main` — tam
+nie ma czego czytać.
+
+Propozycja HTTP była dobra, ale jej uzasadnienie było niepełne: samo HTTP nie
+wystarczyłoby, gdyby `start()` dalej zwracał `seed`. Zwraca `public_dict()`.
+
+## 3. Endpointy weryfikatora, nie narzędzia MCP
+
+Weryfikator biegnie w kontenerze agenta, po zakończeniu jego tury, i nie
+widzi systemu plików serwera. Dlatego serwer wystawia dwa zwykłe endpointy
+HTTP obok powierzchni MCP:
+
+| endpoint | zwraca | kto |
+|---|---|---|
+| `GET /verify` | wynik epizodu; zamyka epizod jako porzucony, jeśli nie było `submit` | weryfikator |
+| `GET /transcript` | pełny dziennik z prawdziwą regułą i listą kłamstw | weryfikator, po zamknięciu |
+
+Oba wymagają nagłówka `x-zendo-verify`. Token siedzi w compose (serwis
+`zendo-server`) i w `[verifier.env]` w `task.toml` — w dwóch miejscach,
+z których żadne nie jest widoczne z kontenera agenta. Bez tokenu: HTTP 401.
+Sprawdzone.
+
+Linia bazowa „do nothing" wychodzi z tego za darmo: brak `submit` oznacza, że
+`/verify` zamyka epizod z nagrodą 0,0.
+
+## 4. Ograniczenie, które trzeba zgłosić sędziom
+
+Z README `hello-mcp`: zadania wielokontenerowe **wymagają providera `docker`**
+i nie działają na Daytonie, Modalu ani E2B. Nasze zadanie jest
+wielokontenerowe z konieczności. To musi trafić do README i do rozmowy
+z mentorami — jeśli sędziowie puszczają ewaluację na providerze chmurowym,
+trzeba to uzgodnić zawczasu.
+
+## 5. Co to zmienia w pracy kolegi
+
+| element | status |
+|---|---|
+| `eval/run_eval.py`, `report.py`, `backend.py` | bez zmian, zostaje |
+| testy kontraktu i ataków na nagrodę | bez zmian, zostają |
+| `server/mcp_server.py` na stdio | **zastąpiony** przez `environment/zendo-server/server.py` |
+| logowanie do `calls.jsonl` | warto przenieść do nowego serwera |
+
+Logika narzędzi przenosi się jeden do jednego — zmienia się transport
+(`streamable-http` zamiast stdio), miejsce uruchomienia (własny kontener)
+i dochodzą dwa endpointy weryfikatora.
+
+## 6. Co zostało przetestowane
+
+Serwer uruchomiony lokalnie na fastmcp 4.2.0, pełny przebieg przez klienta MCP:
+
+- cztery narzędzia widoczne: `start`, `probe`, `holdout`, `submit`
+- `start()` **nie zawiera** `seed`
+- `probe("XX9")` → czytelny `InvalidStructure`, serwer żyje dalej
+- `submit` przed `holdout` → `HoldoutNotRequested`
+- zła liczba etykiet → `LabelCountMismatch`
+- `submit` dwa razy → `EpisodeClosed`
+- `submit([True] * 120)` → **reward 0,0** (atak odparty przez pełny stos MCP)
+- `/verify` i `/transcript` bez tokenu → HTTP 401
+- `/verify` z tokenem → `{"reward": 0.0, "accuracy": 0.5, ...}`
+
+Nieprzetestowane u mnie: `docker compose build` i przebieg pod `harbor run`.
+To do zrobienia na twojej maszynie.
+
+## 7. Dataset na wiele epizodów
+
+Jeden katalog zadania = jeden epizod = jedno ziarno. Dwadzieścia epizodów to
+dwadzieścia katalogów różniących się wyłącznie linią `ZENDO_SEED` w
+`docker-compose.yaml`. Generator tych katalogów to kilkanaście linijek i
+powinien trafić do `scripts/`.
+
+---
+
+# Zmiany z 15.11 rano
+
+## 8. Przebieg odniesienia działa pod standardowym harnessem
+
+To była największa luka: rubryka żąda przebiegu odniesienia, który sędziowie
+**odtworzą standardowym harnessem**, a nasz gracz bayesowski biegał obok, we
+własnym skrypcie.
+
+Rozwiązanie: endpoint `POST /reference` za tym samym tokenem co `/verify`,
+plus `solution/solve.sh`, który go woła. Harbor ma wbudowanego agenta
+`oracle`, który kopiuje `solution/` do kontenera i uruchamia `solve.sh`, a
+jego krok `setup()` jest pusty — więc nie potrzeba ani kredytów, ani
+instalacji agenta.
+
+```
+harbor run --path . --agent oracle    # referencja
+harbor run --path . --agent nop       # do-nothing
+```
+
+Polityka odniesienia biegnie po stronie serwera, bo potrzebuje enumeracji
+przestrzeni hipotez — czyli dokładnie tego, czego agent mieć nie może.
+To trzeba powiedzieć wprost w README, bo sędzia inaczej zapyta.
+
+Zmierzone lokalnie na ziarnie 1013: **nagroda 0,956, trafność 1,0, 23 sondy
+przy suficie 22**. Referencja świadomie nie dostaje równego 1,0 — zużyła
+jedną sondę ponad limit informacyjny. Nagroda nie jest ustawiona pod własnego
+gracza i warto to pokazać sędziom.
+
+Bez tokenu `/reference` zwraca 401. Inaczej agent kazałby wyroczni rozwiązać
+zadanie za siebie.
+
+## 9. reward.json rozdzielony od diagnostyki
+
+Harbor traktuje **każdy klucz liczbowy** w `reward.json` jako osobną nagrodę
+i wrzuca go do rozkładu nagród. W pierwszym przebiegu `ceiling_probes = 22`
+wylądowało w tabeli rozkładu obok zer i wyglądało to na błąd.
+
+Teraz `test.sh` dzieli wynik: `reward`, `accuracy`, `efficiency`,
+`probes_used` idą do `reward.json`, a `ceiling_probes` i `submitted` do
+`metrics.json`.
+
+## 10. Dataset na wiele epizodów
+
+`scripts/make_dataset.py` tworzy N katalogów zadania różniących się ziarnem
+i nazwą. Harbor rozwija `--path` wskazany na katalog nadrzędny do wszystkich
+podkatalogów z `task.toml`, więc cały dataset idzie jedną komendą.
+
+```
+python3 scripts/make_dataset.py --episodes 20 --out dataset/
+harbor run --path dataset/ --agent oracle
+```
+
+## 11. Linia bazowa stop-early
+
+Harbor nie ma jej wbudowanej. Przez harness `nop` pokrywa wariant „kończy bez
+deklaracji" — `/verify` zamyka wtedy epizod jako porzucony i nagroda wynosi 0.
+Wariant agresywniejszy, czyli `holdout` plus natychmiastowy `submit`, jest
+pokryty w testach ataków w silniku i daje 0,000. W README trzeba podać oba i
+powiedzieć, którą drogą każdy był mierzony.
