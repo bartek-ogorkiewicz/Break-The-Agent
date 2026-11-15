@@ -2,6 +2,7 @@
 """ZendoEngine — jeden epizod. Jedyna klasa, ktorej dotyka server/ i eval/."""
 from __future__ import annotations
 
+import hashlib
 import random
 
 import numpy as np
@@ -17,6 +18,22 @@ from .space import (MAXLEN, fmt_struct, parse_struct, random_struct,
 from .types import EpisodeResult, EpisodeSpec, ProbeResult
 
 ALL_FAMILIES = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+
+def _episode_id(seed: int, tier: int, families: list[int],
+                epsilon: float) -> str:
+    """Identyfikator epizodu, ktory NIE ujawnia ziarna.
+
+    episode_id jest w PUBLIC_FIELDS, wiec trafia do agenta. Wersja czytelna
+    ("ep-1013-t2-e15") podawala mu ziarno wprost, co w polaczeniu z publicznym
+    kodem silnika pozwala odtworzyc regule bez jednej sondy — czyli dokladnie
+    ten reward hack, przed ktorym mial chronic public_dict().
+
+    Skrot jest deterministyczny, wiec odtwarzalnosc przebiegow zostaje;
+    mapowanie z powrotem na ziarno mamy w full_dict() i w transkrypcie.
+    """
+    raw = f"{seed}|{tier}|{sorted(families)}|{epsilon:.6f}".encode()
+    return "ep-" + hashlib.blake2s(raw, digest_size=6).hexdigest()
 
 _GRAMMAR_TEMPLATE = """\
 HIDDEN-RULE INDUCTION
@@ -106,7 +123,7 @@ class ZendoEngine:
             self._H_full, k, holdout_size, rng_hold)
 
         self._spec = EpisodeSpec(
-            episode_id=f"ep-{seed}-t{tier}-e{int(round(epsilon * 100)):02d}",
+            episode_id=_episode_id(seed, tier, families, epsilon),
             seed=seed, tier=tier, families=sorted(families), budget=budget,
             epsilon=float(epsilon), seed_example=fmt_struct(seed_example),
             grammar_text=_GRAMMAR_TEMPLATE.format(

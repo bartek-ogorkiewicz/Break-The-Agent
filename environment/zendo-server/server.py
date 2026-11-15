@@ -46,14 +46,27 @@ VERIFY_TOKEN = os.environ.get("ZENDO_VERIFY_TOKEN", "")
 
 
 def _authorised(request) -> bool:
+    """Brak skonfigurowanego tokenu = odmowa, nie przepustka.
+
+    Wersja zwracajaca True przy pustym tokenie byla wygodna lokalnie i
+    katastrofalna w produkcji: jedna literowka w docker-compose.yaml i
+    /reference rozwiazuje agentowi cale zadanie, bez zadnego sygnalu, ze cos
+    jest nie tak. Zawodzimy zamknieciem.
+    """
     if not VERIFY_TOKEN:
-        return True
+        return False
     return request.headers.get("x-zendo-verify") == VERIFY_TOKEN
 
 _lock = threading.Lock()
 ENGINE = ZendoEngine.make(seed=SEED, tier=TIER, families=FAMILIES,
                           budget=BUDGET, epsilon=EPSILON,
                           holdout_size=HOLDOUT)
+
+if not VERIFY_TOKEN:
+    print("UWAGA: ZENDO_VERIFY_TOKEN nie jest ustawiony — /verify, /reference "
+          "i /transcript beda odrzucac WSZYSTKIE zadania (HTTP 401). "
+          "Ustaw go w docker-compose.yaml, [verifier.env] i [solution.env].",
+          flush=True)
 
 mcp = FastMCP("zendo")
 

@@ -32,9 +32,20 @@ fi
 printf '%s' "$RESULT" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-scored = {k: d[k] for k in ("reward", "accuracy", "efficiency", "probes_used")
-          if k in d}
-rest = {k: v for k, v in d.items() if k not in scored}
+
+# Harbor pokazuje jeden z kluczy reward.json jako metryke naglowkowa i
+# wybiera go alfabetycznie. Przy kluczu "accuracy" naglowek pokazywal 1.000
+# obok nagrody 0.957 — czyli nasz wlasny wynik wygladal na zawyzony.
+# Prefiks "reward_" sprawia, ze samo "reward" wychodzi pierwsze w kazdym
+# porzadku, a pozostale zostaja widoczne jako kolumny.
+scored = {"reward": d["reward"]}
+if "accuracy" in d:
+    scored["reward_accuracy"] = d["accuracy"]
+if "efficiency" in d:
+    scored["reward_efficiency"] = d["efficiency"]
+
+rest = {k: v for k, v in d.items()
+        if k not in ("reward", "accuracy", "efficiency")}
 json.dump(scored, open("/logs/verifier/reward.json", "w"))
 json.dump(rest, open("/logs/verifier/metrics.json", "w"))
 print("VERIFIER:", json.dumps(d))

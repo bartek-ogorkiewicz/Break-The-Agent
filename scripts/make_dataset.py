@@ -22,7 +22,21 @@ import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_BASE = HERE.parent / "zendo-noisy-induction"
+
+
+def _default_base() -> Path:
+    """Dziala przy obu ukladach repo.
+
+    Pliki zadania moga lezec w podkatalogu zendo-noisy-induction/ albo
+    plasko w korzeniu obok scripts/ — oba warianty sa w uzyciu.
+    """
+    root = HERE.parent
+    if (root / "task.toml").exists():
+        return root
+    return root / "zendo-noisy-induction"
+
+
+DEFAULT_BASE = _default_base()
 
 
 def patch_compose(text: str, seed: int) -> str:
@@ -54,8 +68,23 @@ def main() -> None:
                     help="nadpisz istniejacy katalog wyjsciowy")
     args = ap.parse_args()
 
+    args.base = args.base.resolve()
+    args.out = args.out.resolve()
+
     if not (args.base / "task.toml").exists():
-        raise SystemExit(f"{args.base} nie jest katalogiem zadania")
+        raise SystemExit(
+            f"{args.base} nie jest katalogiem zadania (brak task.toml).\n"
+            f"Wskaz go jawnie: --base <sciezka>")
+
+    # Katalog wyjsciowy w srodku zrodlowego oznacza, ze copytree kopiuje
+    # dataset sam w siebie przy kazdym kolejnym zadaniu.
+    if args.out == args.base or args.base in args.out.parents:
+        raise SystemExit(
+            f"katalog wyjsciowy nie moze lezec wewnatrz katalogu zadania\n"
+            f"  zadanie: {args.base}\n"
+            f"  wyjscie: {args.out}\n"
+            f"Uzyj czegos obok, np.:  --out {args.base.parent / 'dataset'}")
+
     if args.out.exists():
         if not args.force:
             raise SystemExit(f"{args.out} juz istnieje — uzyj --force")
@@ -65,8 +94,8 @@ def main() -> None:
     seeds = [args.first_seed + i for i in range(args.episodes)]
     for seed in seeds:
         dst = args.out / f"zendo-s{seed}"
-        shutil.copytree(args.base, dst,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(args.base, dst, ignore=shutil.ignore_patterns(
+            "__pycache__", "*.pyc", "jobs", "dataset", ".git", "runs"))
 
         compose = dst / "environment" / "docker-compose.yaml"
         compose.write_text(patch_compose(compose.read_text(), seed))

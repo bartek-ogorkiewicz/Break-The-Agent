@@ -160,3 +160,49 @@ deklaracji" — `/verify` zamyka wtedy epizod jako porzucony i nagroda wynosi 0.
 Wariant agresywniejszy, czyli `holdout` plus natychmiastowy `submit`, jest
 pokryty w testach ataków w silniku i daje 0,000. W README trzeba podać oba i
 powiedzieć, którą drogą każdy był mierzony.
+
+## 12. Nazwy kluczy w reward.json decydują o metryce nagłówkowej
+
+Słowo „accuracy" **nie występuje nigdzie w źródłach Harbora** — sprawdzone
+grepem po całym `src/`. Czyli kolumna `Accuracy` i nagłówek
+`1/1 Accuracy: 1.000` brały się z naszego własnego klucza w `reward.json`.
+
+Harbor wybiera jeden klucz jako metrykę nagłówkową i z dwóch przebiegów
+wynika, że bierze pierwszy alfabetycznie (`accuracy` przed `efficiency`,
+`probes_used`, `reward`). Nie znalazłem tego miejsca w kodzie, więc reguła
+jest wnioskiem z obserwacji, nie z implementacji.
+
+Skutek był zły: przy przebiegu odniesienia nagłówek pokazywał **1.000**, a
+nagroda wynosiła **0,957**. Agent etykietujący bezbłędnie, ale trwoniący
+sondy, pokazałby 1.000 przy nagrodzie 0,5 — czyli nasz własny wynik
+wyglądałby na zawyżony.
+
+Poprawka: `reward.json` zawiera teraz `reward`, `reward_accuracy`,
+`reward_efficiency`. Prefiks sprawia, że samo `reward` wychodzi pierwsze
+w każdym porządku, a składowe zostają widoczne jako kolumny. `probes_used`,
+`ceiling_probes` i `submitted` idą do `metrics.json`.
+
+## 13. Dwa błędy bezpieczeństwa znalezione przy review — poprawione
+
+**episode_id ujawniał ziarno.** `episode_id` jest w `PUBLIC_FIELDS`, a miał
+postać `ep-1013-t2-e15`, czyli podawał ziarno agentowi wprost. W połączeniu
+z publicznym kodem silnika pozwalało to odtworzyć regułę bez jednej sondy —
+dokładnie ten reward hack, przed którym miało chronić `public_dict()`.
+Teraz jest to skrót blake2s: `ep-ed0030d89084`. Deterministyczny, więc
+odtwarzalność zostaje; mapowanie na ziarno mamy w `full_dict()`
+i w transkrypcie.
+
+**`_authorised()` przepuszczał przy pustym tokenie.** Wygodne lokalnie,
+katastrofalne w produkcji: jedna literówka w `docker-compose.yaml` i
+`/reference` rozwiązuje agentowi całe zadanie, bez żadnego sygnału. Teraz
+brak tokenu oznacza odmowę wszystkiego, a serwer wypisuje ostrzeżenie przy
+starcie.
+
+Oba znalezione przez review drugiej połowy zespołu, oba realne.
+
+## 14. Generator datasetu — dwa warianty układu repo
+
+`scripts/make_dataset.py` wykrywa teraz, czy pliki zadania leżą w
+podkatalogu `zendo-noisy-induction/`, czy płasko w korzeniu obok `scripts/`.
+Dodatkowo odmawia, gdy katalog wyjściowy leżałby wewnątrz katalogu zadania —
+`copytree` kopiowałby wtedy dataset sam w siebie.
