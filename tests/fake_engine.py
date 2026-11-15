@@ -86,6 +86,18 @@ class FakeEngine:
                              ceiling_probes=self.spec.ceiling_probes,
                              submitted=True, detail={"fake": True})
 
+    # Private test hooks mirroring the real engine (NOT part of the contract, never used
+    # by server/): engine._holdout_truth and engine._oracle.truth(s).
+    @property
+    def _holdout_truth(self):
+        return [_rule(_parse(s)) for s in self.holdout()]
+
+    @property
+    def _oracle(self):
+        class _O:
+            truth = staticmethod(lambda s: _rule(_parse(s)))
+        return _O
+
     def is_closed(self):
         return self._closed
 

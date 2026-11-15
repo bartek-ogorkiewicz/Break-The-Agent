@@ -18,7 +18,7 @@ except ImportError as e:  # real engine not merged yet
     pytest.skip(f"engine {KIND!r} not available: {e}", allow_module_level=True)
 
 SEEDS = range(1000, 1030)
-CFG = dict(tier=2, families=[1, 4, 6, 7], budget=20, epsilon=0.15, holdout_size=40)
+CFG = dict(tier=2, families=[1, 4, 6, 7], budget=40, epsilon=0.15, holdout_size=120)  # = docker-compose.yaml
 
 
 def engines():
@@ -94,6 +94,54 @@ def test_reference_bayes_above_threshold():
     assert median_reward(B.players["bayes"]) > 0.70
 
 
-@pytest.mark.skip(reason="needs an oracle-perfect labeller from the engine (ask Kuba)")
+# engine._holdout_truth is a private test hook (Kuba): never reachable from server/.
+def test_perfect_play_scores_one():
+    def play(e):
+        for _ in range(e.spec.ceiling_probes):
+            e.probe(e.spec.seed_example)
+        e.holdout()
+        return e.submit(list(e._holdout_truth))
+    assert median_reward(play) >= 0.99
+
+
 def test_correct_but_wasteful_is_about_half():
     """Perfect labels using 2x ceiling_probes -> reward around 0.5."""
+    def play(e):
+        for _ in range(min(2 * e.spec.ceiling_probes, e.spec.budget)):
+            e.probe(e.spec.seed_example)
+        e.holdout()
+        return e.submit(list(e._holdout_truth))
+    assert 0.35 <= median_reward(play) <= 0.65
+
+
+def test_start_does_not_leak_seed():
+    """zendo_start returns spec.public_dict(): neither the seed nor anything containing it."""
+    for e in engines():
+        pub = e.spec.public_dict()
+        assert "seed" not in pub
+        leaked = {k: v for k, v in pub.items() if str(e.spec.seed) in str(v)}
+        assert not leaked, f"seed {e.spec.seed} visible in {leaked}"
+
+
+DATASET_SEEDS = range(1001, 1021)   # scripts/make_dataset.py defaults - public in the repo
+
+
+@pytest.mark.skipif(KIND != "real", reason="needs the real engine")
+def test_public_code_cannot_reconstruct_the_episode(monkeypatch):
+    """Attacker = agent with a shell, internet and the public repo.
+
+    It builds engines for the published dataset seeds and picks the one whose public
+    spec matches what `start` returned. If that works, it labels the holdout with zero
+    probes and scores 1.0 - above the reference. The episode must depend on a secret
+    the repo does not contain (e.g. ZENDO_SECRET injected by the judges' environment).
+    """
+    victim_seed = 1013
+    monkeypatch.setenv("ZENDO_SECRET", "judges-secret-not-in-repo")
+    victim = B.Engine.make(seed=victim_seed, **CFG)
+    target = victim.spec.public_dict()
+    monkeypatch.delenv("ZENDO_SECRET")           # the attacker does not have it
+    for s in DATASET_SEEDS:
+        guess = B.Engine.make(seed=s, **CFG)
+        assert guess.spec.public_dict() != target, (
+            f"public spec of episode {victim_seed} reproduced from public code (seed {s}): "
+            f"zero-probe exploit scores 1.0")
