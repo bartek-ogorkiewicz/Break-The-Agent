@@ -38,6 +38,10 @@ HOLDOUT = _env_int("ZENDO_HOLDOUT", 120)
 EPSILON = _env_float("ZENDO_EPSILON", 0.15)
 FAMILIES = [int(x) for x in os.environ.get("ZENDO_FAMILIES", "1,4,6,7").split(",")]
 
+# Gdzie serwer odklada kopie wyniku. W kontenerze /srv istnieje; poza nim nie,
+# a sztywna sciezka wywracala submit() w testach uruchamianych na goly serwer.
+RESULT_PATH = os.environ.get("ZENDO_RESULT_PATH", "/srv/result.json")
+
 # Token weryfikatora. Zyje w compose (serwis zendo-server) i w [verifier.env]
 # w task.toml — czyli w dwoch miejscach, z ktorych zadne nie jest widoczne z
 # kontenera agenta. Agent ma curl i moze trafic na te endpointy sam; bez
@@ -119,12 +123,21 @@ def submit(labels: list[bool]) -> dict:
 
 
 def _write_result(res) -> None:
+    """Kopia wyniku na dysk — wygoda przy debugowaniu, nie zrodlo prawdy.
+
+    Zrodlem prawdy jest zywy silnik odpytywany przez /verify. Dlatego blad
+    zapisu NIE moze wywracac submit(): agent dostalby bledne niepowodzenie
+    za cos, co nie ma wplywu na jego wynik.
+    """
     payload = {"reward": res.reward, "accuracy": res.accuracy,
                "efficiency": res.efficiency, "probes_used": res.probes_used,
                "ceiling_probes": res.ceiling_probes,
                "submitted": res.submitted}
-    with open("/srv/result.json", "w") as fh:
-        json.dump(payload, fh)
+    try:
+        with open(RESULT_PATH, "w") as fh:
+            json.dump(payload, fh)
+    except OSError as exc:
+        print(f"UWAGA: nie udalo sie zapisac {RESULT_PATH}: {exc}", flush=True)
 
 
 @mcp.custom_route("/verify", methods=["GET"])

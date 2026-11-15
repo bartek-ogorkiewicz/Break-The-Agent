@@ -206,3 +206,16 @@ Oba znalezione przez review drugiej połowy zespołu, oba realne.
 podkatalogu `zendo-noisy-induction/`, czy płasko w korzeniu obok `scripts/`.
 Dodatkowo odmawia, gdy katalog wyjściowy leżałby wewnątrz katalogu zadania —
 `copytree` kopiowałby wtedy dataset sam w siebie.
+
+## 15. Poprawki po drugim review
+
+**`server.py` zapisywał na sztywno do `/srv/result.json`.** Poza kontenerem
+`/srv` nie istnieje i `submit()` się wywracał. Teraz ścieżka idzie z
+`ZENDO_RESULT_PATH` (domyślnie `/srv/result.json`), a błąd zapisu **nie**
+przewraca `submit()` — tylko wypisuje ostrzeżenie. Źródłem prawdy jest żywy
+silnik odpytywany przez `/verify`, więc agent nie może dostać błędnego
+niepowodzenia za coś, co nie wpływa na jego wynik.
+
+**`make_dataset.py` z DEFAULT_BASE na podkatalog** — to było już poprawione
+w v2.3: skrypt wykrywa oba układy repo i odmawia, gdy katalog wyjściowy
+leżałby wewnątrz zadania.
