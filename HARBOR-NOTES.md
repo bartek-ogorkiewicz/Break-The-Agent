@@ -219,3 +219,32 @@ niepowodzenia za coś, co nie wpływa na jego wynik.
 **`make_dataset.py` z DEFAULT_BASE na podkatalog** — to było już poprawione
 w v2.3: skrypt wykrywa oba układy repo i odmawia, gdy katalog wyjściowy
 leżałby wewnątrz zadania.
+
+## 16. Wyciek ziarna — pełna diagnoza i poprawka
+
+Bartosz miał rację i problem sięgał głębiej, niż opisał. Zmierzone na naszym
+własnym kodzie:
+
+| atak | czas | wynik |
+|---|---|---|
+| odwrócenie niekluczowanego `episode_id` | 0,001 s | ziarno |
+| brute force po `seed_example`, **bez** `episode_id` | 4,2 s | nagroda **1,0** przy **0 sond** |
+
+Drugi atak jest istotniejszy: `seed_example` jest deterministyczną funkcją
+ziarna, więc samo usunięcie ziarna z `episode_id` niczego nie załatwia.
+Przyczyną nie był hash, tylko **niska entropia ziaren**.
+
+Poprawki:
+
+- `episode_id` kluczowany przez `ZENDO_ID_SECRET` (losowy na proces, gdy nie
+  ustawiony — wtedy nie niesie żadnej informacji).
+- `make_dataset.py` generuje ziarna **63-bitowe**. Koszt odtworzenia jednego:
+  0,37 s na kandydata razy 2^62 prób, czyli rzędu 10¹⁰ rdzenio-lat.
+- Odtwarzalność przeniesiona na `SEEDS.json` w katalogu datasetu. Dataset
+  jest artefaktem do rozesłania, nie przepisem do odtwarzania — i to jest
+  właściwy model, bo przewidywalne ziarna są tu luką.
+- Zdanie w README, które twierdziło, że zahashowany `episode_id` nie ujawnia
+  ziarna, zostało zastąpione uczciwym opisem obu ataków i ich kosztu.
+
+Test `test_public_code_cannot_reconstruct_the_episode` powinien teraz
+przechodzić. Niech zostanie w zestawie — pilnuje najcieńszego miejsca.

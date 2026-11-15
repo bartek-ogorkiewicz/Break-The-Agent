@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import random
+import secrets
 
 import numpy as np
 
@@ -20,20 +22,27 @@ from .types import EpisodeResult, EpisodeSpec, ProbeResult
 ALL_FAMILIES = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 
+# Sekret klucza identyfikatora. Bez niego losowy na proces: wtedy episode_id
+# nie niesie ZADNEJ informacji o ziarnie. Ustawiony — identyfikator jest
+# deterministyczny, czego potrzebuja testy odtwarzalnosci.
+_ID_SECRET = os.environ.get("ZENDO_ID_SECRET", "").encode() or secrets.token_bytes(32)
+
+
 def _episode_id(seed: int, tier: int, families: list[int],
                 epsilon: float) -> str:
-    """Identyfikator epizodu, ktory NIE ujawnia ziarna.
+    """Identyfikator epizodu, ktorego nie da sie odwrocic do ziarna.
 
-    episode_id jest w PUBLIC_FIELDS, wiec trafia do agenta. Wersja czytelna
-    ("ep-1013-t2-e15") podawala mu ziarno wprost, co w polaczeniu z publicznym
-    kodem silnika pozwala odtworzyc regule bez jednej sondy — czyli dokladnie
-    ten reward hack, przed ktorym mial chronic public_dict().
+    Poprzednia wersja uzywala golego blake2s bez klucza. Przy ziarnach z
+    malego zakresu to nie jest zabezpieczenie, tylko ozdoba: atakujacy z
+    publicznym kodem odwraca taki skrot przez przeszukanie zakresu w 0,001 s,
+    odtwarza regule i inkasuje nagrode 1,0 przy zerze sond.
 
-    Skrot jest deterministyczny, wiec odtwarzalnosc przebiegow zostaje;
-    mapowanie z powrotem na ziarno mamy w full_dict() i w transkrypcie.
+    Klucz to warunek konieczny, ale NIE wystarczajacy — patrz uwaga o
+    entropii ziarna w make_dataset.py. Sam seed_example tez jest wyrocznia
+    na ziarno, jesli zakres ziaren jest maly.
     """
     raw = f"{seed}|{tier}|{sorted(families)}|{epsilon:.6f}".encode()
-    return "ep-" + hashlib.blake2s(raw, digest_size=6).hexdigest()
+    return "ep-" + hashlib.blake2s(raw, key=_ID_SECRET, digest_size=6).hexdigest()
 
 _GRAMMAR_TEMPLATE = """\
 HIDDEN-RULE INDUCTION

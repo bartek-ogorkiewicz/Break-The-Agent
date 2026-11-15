@@ -11,22 +11,20 @@ MCP.
 ## Quick start
 
 ```bash
-harbor run --path dataset/ --agent oracle    # reference run, 20 episodes
+./run_eval.sh
 ```
 
-No model credits needed: the reference policy is algorithmic. Reproduce the
-baselines the same way:
+Generates the dataset if needed, runs the reference and the do-nothing
+baseline over 20 episodes, and prints the comparison table. No model credits
+required — the reference policy is algorithmic.
+
+To include a frontier agent in the same table:
 
 ```bash
-harbor run --path dataset/ --agent nop       # do-nothing baseline
-harbor run --path dataset/ --agent <agent> --model <model>   # frontier agent
+./run_eval.sh --agent <agent> --model <model>
 ```
 
-Regenerate the dataset (one task directory per episode, seeds 1001–1020):
-
-```bash
-python3 scripts/make_dataset.py --episodes 20 --out dataset/
-```
+Everything else below is explanation; the command above is the evaluation.
 
 ## The environment
 
@@ -67,7 +65,7 @@ approximates semantic equivalence rather than curve-fitting.
 ## Results
 
 Default configuration: tier 2, families 1/4/6/7, ε = 0.15, budget 40,
-holdout 120. Dataset: 20 episodes, seeds 1001–1020.
+holdout 120. Dataset: 20 episodes, seeds recorded in `dataset/SEEDS.json`.
 
 ### Through Harbor
 
@@ -128,12 +126,33 @@ The agent has a shell. If the MCP server ran over stdio in the agent's
 container, the agent could read the engine source and the episode seed and
 reconstruct the rule without probing. The engine, the hidden rule, the seed
 and the holdout labels live only in the `zendo-server` container. `start()`
-returns a whitelist that excludes the seed, and `episode_id` is hashed so it
-does not carry the seed either.
+returns a whitelist that excludes the seed, and `episode_id` is a keyed hash
+(see below).
 
 `/verify`, `/reference` and `/transcript` require a token held in the compose
 file and in `[verifier.env]` / `[solution.env]`, neither of which is visible
 from the agent's container. Missing token means refuse, not allow.
+
+### Seed entropy is a security control, not a detail
+
+The engine source is public and `seed_example` is a deterministic function of
+the episode seed. With low-entropy seeds (1001, 1002, …) an attacker holding
+the public code recovers the seed by enumerating the range, reconstructs the
+rule, and submits perfect labels with **zero probes**. We measured this
+against our own earlier build: 4.2 s to recover the seed, reward 1.0.
+
+Two things were wrong and both are fixed:
+
+- `episode_id` was an unkeyed hash of the seed. Over a 20-seed range that is
+  decoration, not protection — inverted in 0.001 s. It is now keyed with
+  `ZENDO_ID_SECRET`, which never leaves the server container.
+- Episode seeds were sequential. They are now 63-bit random values written by
+  `scripts/make_dataset.py`. At ~0.37 s per candidate engine, recovering one
+  costs on the order of 10¹⁰ core-years.
+
+Reproducibility does not depend on the seeds being guessable: the dataset
+ships with `SEEDS.json` and the task directories carry their seeds. A dataset
+is an artifact you distribute, not a recipe each party re-derives.
 
 ## Reproducibility
 
@@ -168,21 +187,21 @@ the judges run alongside.
 
 ## Tests and in-process evaluation
 
-```bash
-uv venv -p 3.12 .venv && source .venv/bin/activate && uv pip install -e '.[dev]'
-pytest                       # server over MCP/HTTP, runner determinism, reward attacks
-python -m eval.run_eval --episodes 20 --seed 1001 --budget 40 --holdout-size 120 \
-    --agent all --out runs/ && cat runs/summary.md
-```
-
-- `tests/test_server.py` drives the real `server.py` over MCP/HTTP: readable errors, the server
-  survives bad input, `/verify` `/reference` `/transcript` return 401 without a valid token, an empty
-  server token fails closed, `/verify` returns exactly what `submit` returned, and replaying the
-  transcript on a fresh engine reproduces the served result.
-- `tests/test_reward_attacks.py` runs every attack from the table above against the engine, plus
-  perfect play (1.0), correct-but-wasteful play (about 0.5) and seed-leak checks.
-- `eval.run_eval` plays all built-in players in-process. Two runs with the same seed produce
-  byte-identical `results.json` files.
+ ```bash
+ uv venv -p 3.12 .venv && source .venv/bin/activate && uv pip install -e '.[dev]'
+ pytest                       # server over MCP/HTTP, runner determinism, reward attacks
+ python -m eval.run_eval --episodes 20 --seed 1001 --budget 40 --holdout-size 120 \
+     --agent all --out runs/ && cat runs/summary.md
+ ```
+ 
+ - `tests/test_server.py` drives the real `server.py` over MCP/HTTP: readable errors, the server
+   survives bad input, `/verify` `/reference` `/transcript` return 401 without a valid token, an empty
+   server token fails closed, `/verify` returns exactly what `submit` returned, and replaying the
+   transcript on a fresh engine reproduces the served result.
+ - `tests/test_reward_attacks.py` runs every attack from the table above against the engine, plus
+   perfect play (1.0), correct-but-wasteful play (about 0.5) and seed-leak checks.
+ - `eval.run_eval` plays all built-in players in-process. Two runs with the same seed produce
+   byte-identical `results.json` files.
 
 ## Layout
 
