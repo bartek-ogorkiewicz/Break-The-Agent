@@ -5,6 +5,9 @@ __pycache__/
 *.egg-info/
 .DS_Store
 *.pdf
+# Harbor job outputs and generated datasets
+jobs/
+dataset/
 # run outputs - only the committed example stays
 runs/*
 !runs/.gitkeep

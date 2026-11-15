@@ -40,10 +40,11 @@ class Server:
         self.port = _free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.result_path = tmp_path / "result.json"
-        e = {**os.environ, **ENV, **env, "ZENDO_VERIFY_TOKEN": token}
+        e = {**os.environ, **ENV, **env, "ZENDO_VERIFY_TOKEN": token,
+             "ZENDO_RESULT_PATH": str(self.result_path)}
         self.proc = subprocess.Popen(
             [sys.executable, str(ROOT / "tests" / "_launch_server.py"),
-             str(SERVER_DIR), str(self.port), str(self.result_path)],
+             str(SERVER_DIR), str(self.port)],
             env=e, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         for _ in range(150):
             try:
