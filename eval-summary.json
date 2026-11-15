@@ -1,0 +1,246 @@
+{
+  "reference": [
+    {
+      "task": "afterquery/zendo-noisy-induction-01",
+      "reward": 0.84,
+      "accuracy": 1.0,
+      "efficiency": 0.84
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-02",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-03",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-04",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-05",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-06",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-07",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-08",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-09",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-10",
+      "reward": 0.88,
+      "accuracy": 1.0,
+      "efficiency": 0.88
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-11",
+      "reward": 0.84,
+      "accuracy": 1.0,
+      "efficiency": 0.84
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-12",
+      "reward": 0.7,
+      "accuracy": 1.0,
+      "efficiency": 0.7
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-13",
+      "reward": 0.807692,
+      "accuracy": 1.0,
+      "efficiency": 0.807692
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-14",
+      "reward": 0.7,
+      "accuracy": 1.0,
+      "efficiency": 0.7
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-15",
+      "reward": 0.88,
+      "accuracy": 1.0,
+      "efficiency": 0.88
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-16",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-17",
+      "reward": 0.956522,
+      "accuracy": 1.0,
+      "efficiency": 0.956522
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-18",
+      "reward": 0.636364,
+      "accuracy": 1.0,
+      "efficiency": 0.636364
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-19",
+      "reward": 0.954545,
+      "accuracy": 1.0,
+      "efficiency": 0.954545
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-20",
+      "reward": 1.0,
+      "accuracy": 1.0,
+      "efficiency": 1.0
+    }
+  ],
+  "nop": [
+    {
+      "task": "afterquery/zendo-noisy-induction-01",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-02",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-03",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-04",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-05",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-06",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-07",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-08",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-09",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-10",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-11",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-12",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-13",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-14",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-15",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-16",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-17",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-18",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-19",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    },
+    {
+      "task": "afterquery/zendo-noisy-induction-20",
+      "reward": 0.0,
+      "accuracy": 0.0,
+      "efficiency": 0.0
+    }
+  ]
+}

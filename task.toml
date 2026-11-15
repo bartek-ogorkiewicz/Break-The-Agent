@@ -29,6 +29,21 @@ gpus = 0
 # To nie jest kosmetyka: agent ma w swoim kontenerze powloke, a silnik i ziarno
 # epizodu sa poza nia. Gdyby serwer szedl po stdio w kontenerze agenta, agent
 # odczytalby regule z plikow i nie musialby zadac ani jednej sondy.
+# ALLOWLISTA SIECI — wlaczyc PO udanych przebiegach agenta, nie przed.
+#
+# Agent bez internetu nie pobierze publicznego kodu srodowiska w trakcie
+# epizodu, wiec nie odtworzy reguly z seed_example. To jest druga warstwa
+# obrony obok wysokoentropijnych ziaren.
+#
+# Harbor obsluguje to na providerze docker dla kontenerow Linux. Hosty
+# ponizej trzeba dopasowac do API modelu, ktorego uzywacie — zla lista
+# wywala przebiegi agenta, dlatego wlaczamy to dopiero gdy przebiegi juz
+# dzialaja. Ruch do zendo-server idzie siecia compose i nie wymaga wpisu.
+#
+# [environment.network]
+# network_mode = "allowlist"
+# allowed_hosts = ["api.openai.com", "api.anthropic.com"]
+
 [[environment.mcp_servers]]
 name = "zendo"
 transport = "streamable-http"

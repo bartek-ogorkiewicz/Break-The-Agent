@@ -17,9 +17,11 @@ services:
     expose:
       - "8000"
     environment:
-      # Jeden katalog zadania = jeden epizod = jedno ziarno. Dataset na N
-      # epizodow to N katalogow rozniaących się wylacznie ta linia.
-      ZENDO_SEED: "1013"
+      # Ten katalog jest SZABLONEM i celowo nie ma tu wpisanego ziarna:
+      # uruchamialne zadanie z ziarnem o niskiej entropii jest podatne na
+      # atak przez seed_example (nagroda 1,0 bez jednej sondy). Dataset
+      # generuje scripts/make_dataset.py, wpisujac tu ziarno 63-bitowe.
+      ZENDO_SEED: "${ZENDO_SEED:?ustaw ziarno albo wygeneruj dataset przez scripts/make_dataset.py}"
       ZENDO_TIER: "2"
       ZENDO_FAMILIES: "1,4,6,7"
       ZENDO_BUDGET: "40"

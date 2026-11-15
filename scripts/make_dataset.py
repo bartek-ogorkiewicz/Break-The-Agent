@@ -42,7 +42,7 @@ DEFAULT_BASE = _default_base()
 
 
 def patch_compose(text: str, seed: int) -> str:
-    out, n = re.subn(r'(ZENDO_SEED:\s*")\d+(")', rf"\g<1>{seed}\g<2>", text)
+    out, n = re.subn(r'(ZENDO_SEED:\s*")[^"]*(")', rf"\g<1>{seed}\g<2>", text)
     if n != 1:
         raise SystemExit(
             f"oczekiwano dokladnie jednego ZENDO_SEED w docker-compose.yaml, "

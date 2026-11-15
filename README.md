@@ -24,6 +24,9 @@ To include a frontier agent in the same table:
 ./run_eval.sh --agent <agent> --model <model>
 ```
 
+That runs the agent three times, matching how the judges rerun the
+evaluation, and reports the gap against the reference.
+
 Everything else below is explanation; the command above is the evaluation.
 
 ## The environment
@@ -71,12 +74,14 @@ holdout 120. Dataset: 20 episodes, seeds recorded in `dataset/SEEDS.json`.
 
 | Run | Reward | Accuracy | Exceptions |
 |---|---|---|---|
-| `oracle` — reference (Bayesian) | **0.937** | **1.000** | 0 |
+| `oracle` — reference (Bayesian) | **0.910** | **1.000** | 0 |
 | `nop` — do-nothing baseline | 0.000 | — | 0 |
 | frontier agent | _pending_ | _pending_ | |
 
-The reference identified the rule correctly in all 20 episodes. Its reward
-spread (0.51–1.00) comes entirely from probe count, not from mistakes. Note
+The reference identified the rule correctly in **all 20 episodes** (accuracy
+1.000 everywhere, 10 of them at a perfect 1.000 reward). Its reward spread
+(0.636–1.000, median 0.978) comes entirely from probe count, not from
+mistakes. Note
 that it does **not** score a flat 1.0: on most episodes it spends one or two
 probes above the information floor, and the reward reflects that.
 
@@ -145,7 +150,10 @@ Two things were wrong and both are fixed:
 
 - `episode_id` was an unkeyed hash of the seed. Over a 20-seed range that is
   decoration, not protection — inverted in 0.001 s. It is now keyed with
-  `ZENDO_ID_SECRET`, which never leaves the server container.
+  `ZENDO_ID_SECRET`. When that variable is unset — which is the default — the
+  key is random per server process, so `episode_id` carries no information
+  about the seed at all. Set it only if you need identifiers to be stable
+  across restarts.
 - Episode seeds were sequential. They are now 63-bit random values written by
   `scripts/make_dataset.py`. At ~0.37 s per candidate engine, recovering one
   costs on the order of 10¹⁰ core-years.
@@ -160,6 +168,17 @@ Everything derives from one seed per episode. The noise RNG is a separate
 stream consumed exactly once per `probe()`, in call order, so re-running a
 seed reproduces the rule, the seed example, the holdout, the lies and the
 reward bit for bit.
+
+**Reproduction is statistical, by design.** Episode seeds are not published,
+because a published seed plus the public engine source is enough to
+reconstruct the rule without probing. Judges reproduce by regenerating 20
+fresh episodes and re-running the same command; the reference lands near
+0.91 and the baselines at 0.00 within sampling error. We consider this a
+stronger demonstration than replaying fixed instances, since it also rules
+out favourable seed selection on our part.
+
+`dataset/SEEDS.json` records the seeds of whichever dataset is on disk, so
+any single run remains auditable locally.
 
 The reference policy runs server-side because it needs the enumerated
 hypothesis space — which is precisely what the agent must not have. That is
@@ -184,24 +203,6 @@ the judges run alongside.
   generates optimal-play trajectories deterministically and without API
   credits, which is a ready supervised dataset. We did not attempt the
   stretch goal.
-
-## Tests and in-process evaluation
-
- ```bash
- uv venv -p 3.12 .venv && source .venv/bin/activate && uv pip install -e '.[dev]'
- pytest                       # server over MCP/HTTP, runner determinism, reward attacks
- python -m eval.run_eval --episodes 20 --seed 1001 --budget 40 --holdout-size 120 \
-     --agent all --out runs/ && cat runs/summary.md
- ```
- 
- - `tests/test_server.py` drives the real `server.py` over MCP/HTTP: readable errors, the server
-   survives bad input, `/verify` `/reference` `/transcript` return 401 without a valid token, an empty
-   server token fails closed, `/verify` returns exactly what `submit` returned, and replaying the
-   transcript on a fresh engine reproduces the served result.
- - `tests/test_reward_attacks.py` runs every attack from the table above against the engine, plus
-   perfect play (1.0), correct-but-wasteful play (about 0.5) and seed-leak checks.
- - `eval.run_eval` plays all built-in players in-process. Two runs with the same seed produce
-   byte-identical `results.json` files.
 
 ## Layout
 

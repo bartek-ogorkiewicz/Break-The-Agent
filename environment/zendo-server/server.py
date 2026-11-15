@@ -31,7 +31,18 @@ def _env_float(name: str, default: float) -> float:
     return float(os.environ.get(name, default))
 
 
-SEED = _env_int("ZENDO_SEED", 1013)
+# Brak ZENDO_SEED = odmowa startu, nie ciche ziarno domyslne.
+# Domyslne 1013 sprawialo, ze katalog zadania w korzeniu repo byl
+# uruchamialny z ziarnem o niskiej entropii — a wtedy atak przez
+# seed_example wraca i daje nagrode 1,0 bez jednej sondy.
+_RAW_SEED = os.environ.get("ZENDO_SEED", "").strip()
+if not _RAW_SEED:
+    raise SystemExit(
+        "ZENDO_SEED nie jest ustawiony. To nie jest usterka konfiguracji, "
+        "tylko zabezpieczenie: ziarno musi byc wysokoentropijne i jawnie "
+        "podane. Wygeneruj dataset przez scripts/make_dataset.py — on "
+        "wpisuje ziarna do docker-compose.yaml kazdego epizodu.")
+SEED = int(_RAW_SEED)
 TIER = _env_int("ZENDO_TIER", 2)
 BUDGET = _env_int("ZENDO_BUDGET", 40)
 HOLDOUT = _env_int("ZENDO_HOLDOUT", 120)

@@ -248,3 +248,40 @@ Poprawki:
 
 Test `test_public_code_cannot_reconstruct_the_episode` powinien teraz
 przechodzić. Niech zostanie w zestawie — pilnuje najcieńszego miejsca.
+
+## 17. Trzy poprawki po review Bartosza
+
+**Katalog zadania w korzeniu był uruchamialny z ziarnem 1013.** Racja i to
+była dziura tej samej klasy co poprzednia. Teraz `server.py` **odmawia
+startu** bez `ZENDO_SEED`, a compose w korzeniu ma
+`${ZENDO_SEED:?...}` zamiast wartości — czyli katalog jest szablonem, a
+`harbor run --path .` kończy się czytelnym błędem zamiast podatnym epizodem.
+
+**`run_eval.sh` robił jeden przebieg agenta.** Teraz trzy (`--repeat`,
+domyślnie 3), a `summarize.py` scala `agent-1..N` w jedną średnią przy
+liczeniu luki. `DATASET` domyślnie `dataset/` wewnątrz repo.
+
+**Opis `ZENDO_ID_SECRET` w README był nieścisły.** Poprawiony: gdy zmienna
+nie jest ustawiona — a nie jest — klucz jest losowy na proces, więc
+`episode_id` nie niesie żadnej informacji o ziarnie. To jest bezpieczne,
+tylko inaczej, niż opisywałem.
+
+## 18. Sekretność ziaren a odtwarzalność — decyzja
+
+Bartosz stawia to jako wybór: albo ziarna tajne i brak odtwarzalności
+epizod po epizodzie, albo ziarna publiczne plus allowlista sieci.
+
+Trzecia droga wynika z samej rubryki, która mówi *„both results can be
+reproduced across repeated runs"* — a nie „identyczne epizody". Dwadzieścia
+świeżo wylosowanych epizodów dających referencję ~0,91 i linie bazowe 0,00
+**jest** odtworzeniem, i to mocniejszym, bo dodatkowo wyklucza dobór ziaren
+pod wynik. Tak to opisuję w README.
+
+Allowlista wchodzi jako **druga warstwa**, nie zamiast. Harbor obsługuje
+`network_mode = "allowlist"` na providerze docker dla kontenerów Linux
+(`environments/docker/docker.py:293`) — sprawdzone w źródłach. Blok jest
+przygotowany w `task.toml` jako zakomentowany.
+
+**Kolejność ma znaczenie: allowlistę włączamy PO udanych przebiegach
+agenta.** Zła lista hostów wywala przebiegi, a to jedyna rzecz, która
+wymaga kredytów i której nie da się powtórzyć w nieskończoność.
